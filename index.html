@@ -85,28 +85,34 @@
       }
 
       async function fetchFromPages() {
-        const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' });
+        const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(6000) });
         if (!r.ok) throw new Error('pages');
         const j = await r.json();
         if (!j || !j.url) throw new Error('empty');
-        return j.url;
+        return j;
       }
 
       async function fetchFromApi() {
-        const r = await fetch('https://api.github.com/repos/goodboy-cn/cpp-camp-entry/contents/latest.json?ts=' + Date.now(), { cache: 'no-store' });
+        const r = await fetch('https://api.github.com/repos/goodboy-cn/cpp-camp-entry/contents/latest.json?ts=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(6000) });
         if (!r.ok) throw new Error('api');
         const j = await r.json();
         if (!j.content) throw new Error('api content');
         const decoded = JSON.parse(atob(j.content.replace(/\n/g, '')));
         if (!decoded.url) throw new Error('api empty');
-        return decoded.url;
+        return decoded;
       }
 
       async function go() {
         setLoading();
-        let url = null;
-        try { url = await fetchFromPages(); } catch (e) {}
-        if (!url) { try { url = await fetchFromApi(); } catch (e) {} }
+        // GitHub API 上的内容最新；Pages 的 latest.json 可能被 CDN 缓存。
+        // 两个都取，优先用更新时间较新的那个，避免跳到已经失效的旧地址。
+        let best = null;
+        try { best = await fetchFromApi(); } catch (e) {}
+        try {
+          const fromPages = await fetchFromPages();
+          if (!best || String(fromPages.updated || '') > String(best.updated || '')) best = fromPages;
+        } catch (e) {}
+        const url = best ? best.url : null;
         if (url && /^https:\/\/(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.app\.lhr\.life)\/?$/.test(url)) {
           link.href = url; link.hidden = false;
           message.textContent = '找到啦，马上带你过去……';
