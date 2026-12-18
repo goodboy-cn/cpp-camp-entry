@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>正在打开 C++ 冲关营…</title>
+  <style>
+    :root {
+      --paper: #f3ecdf; --card: #fffaf0; --ink: #171b24; --ink-2: #3f4552;
+      --muted: #67655f; --orange: #ef5a24; --navy: #121a2b; --line: #d9cfbb;
+      --font: "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+      color: var(--ink); font-family: var(--font);
+      background-color: var(--paper);
+      background-image: radial-gradient(rgba(23, 27, 36, .075) .75px, transparent .85px);
+      background-size: 22px 22px;
+    }
+    .gate {
+      width: min(460px, 100%); padding: 30px 30px 25px;
+      background: var(--card); border: 2px solid var(--ink); border-radius: 24px;
+      box-shadow: 6px 6px 0 var(--ink);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; margin-bottom: 22px; }
+    .mark {
+      width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px;
+      background: var(--orange); color: #1a120a;
+      font-family: "Bahnschrift", "Arial Narrow", sans-serif; font-size: 15px; font-weight: 800;
+    }
+    .brand b { display: block; font-size: 18px; line-height: 1.35; }
+    .brand small { display: block; color: var(--muted); font-size: 11px; letter-spacing: .08em; }
+    h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.35; }
+    p { margin: 0 0 12px; color: var(--ink-2); font-size: 13.5px; line-height: 1.8; }
+    .spinner {
+      width: 30px; height: 30px; margin: 18px 0 14px; border-radius: 50%;
+      border: 4px solid #e9dfca; border-top-color: var(--orange);
+      animation: spin .9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+    .open-link {
+      display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px;
+      border: 2px solid var(--ink); border-radius: 12px; background: var(--orange);
+      color: #1a120a; font-weight: 800; text-decoration: none; box-shadow: 3px 3px 0 var(--ink);
+    }
+    .open-link[hidden] { display: none; }
+    .note { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; line-height: 1.7; }
+    code { font-family: var(--mono); font-size: .92em; }
+  </style>
+</head>
+<body>
+  <main class="gate">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">C++</span>
+      <span><b>C++ 冲关营</b><small>基础语法 · 22 关</small></span>
+    </div>
+    <h1 id="title">正在打开学习站…</h1>
+    <p id="message">正在查找家里那台电脑的地址。第一次可能需要几秒钟。</p>
+    <div class="spinner" id="spinner" aria-hidden="true"></div>
+    <p><a class="open-link" id="open-link" href="#" hidden>直接打开学习站 →</a></p>
+    <div class="note" id="note">这个页面只是一块指路牌。真正运行网站的是家里的电脑，所以那台电脑要开着、并且已经登录 Windows。进入后还需要输入哥哥给的口令。</div>
+  </main>
+  <script>
+    (function () {
+      const title = document.getElementById('title');
+      const message = document.getElementById('message');
+      const spinner = document.getElementById('spinner');
+      const link = document.getElementById('open-link');
+      let timer = null;
+
+      function setLoading() {
+        title.textContent = '正在打开学习站…';
+        message.textContent = '正在查找家里那台电脑的地址。第一次可能需要几秒钟。';
+        spinner.hidden = false; link.hidden = true;
+      }
+
+      function setOffline() {
+        title.textContent = '还没有找到学习站';
+        message.textContent = '可能是家里那台电脑关机、睡着了，或者刚刚重启还在启动。15 秒后自动再试一次。';
+        spinner.hidden = true; link.hidden = true;
+      }
+
+      async function fetchFromPages() {
+        const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) throw new Error('pages');
+        const j = await r.json();
+        if (!j || !j.url) throw new Error('empty');
+        return j.url;
+      }
+
+      async function fetchFromApi() {
+        const r = await fetch('https://api.github.com/repos/goodboy-cn/cpp-camp-entry/contents/latest.json?ts=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) throw new Error('api');
+        const j = await r.json();
+        if (!j.content) throw new Error('api content');
+        const decoded = JSON.parse(atob(j.content.replace(/\n/g, '')));
+        if (!decoded.url) throw new Error('api empty');
+        return decoded.url;
+      }
+
+      async function go() {
+        setLoading();
+        let url = null;
+        try { url = await fetchFromPages(); } catch (e) {}
+        if (!url) { try { url = await fetchFromApi(); } catch (e) {} }
+        if (url && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?$/.test(url)) {
+          link.href = url; link.hidden = false;
+          message.textContent = '找到啦，马上带你过去……';
+          location.replace(url);
+          return;
+        }
+        setOffline();
+        clearTimeout(timer);
+        timer = setTimeout(go, 15000);
+      }
+
+      go();
+    })();
+  </script>
+</body>
+</html>
