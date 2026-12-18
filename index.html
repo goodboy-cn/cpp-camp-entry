@@ -84,8 +84,18 @@
         spinner.hidden = true; link.hidden = true;
       }
 
+      async function fetchWithTimeout(url, options, ms) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), ms);
+        try {
+          return await fetch(url, Object.assign({ cache: 'no-store', signal: controller.signal }, options || {}));
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
       async function fetchFromPages() {
-        const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+        const r = await fetchWithTimeout('latest.json?ts=' + Date.now(), null, 6000);
         if (!r.ok) throw new Error('pages');
         const j = await r.json();
         if (!j || !j.url) throw new Error('empty');
@@ -93,7 +103,7 @@
       }
 
       async function fetchFromApi() {
-        const r = await fetch('https://api.github.com/repos/goodboy-cn/cpp-camp-entry/contents/latest.json?ts=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+        const r = await fetchWithTimeout('https://api.github.com/repos/goodboy-cn/cpp-camp-entry/contents/latest.json?ts=' + Date.now(), null, 6000);
         if (!r.ok) throw new Error('api');
         const j = await r.json();
         if (!j.content) throw new Error('api content');
@@ -110,7 +120,7 @@
         try { best = await fetchFromApi(); } catch (e) {}
         if (!best) { try { best = await fetchFromPages(); } catch (e) {} }
         const url = best ? best.url : null;
-        if (url && /^https:\/\/(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.app\.lhr\.life)\/?$/.test(url)) {
+        if (url && /^https:\/\/(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.(?:app\.)?lhr\.(?:life|rocks))\/?$/.test(url)) {
           link.href = url; link.hidden = false;
           message.textContent = '找到啦，马上带你过去……';
           location.replace(url);
