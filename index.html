@@ -107,7 +107,7 @@
         let url = null;
         try { url = await fetchFromPages(); } catch (e) {}
         if (!url) { try { url = await fetchFromApi(); } catch (e) {} }
-        if (url && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?$/.test(url)) {
+        if (url && /^https:\/\/(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.app\.lhr\.life)\/?$/.test(url)) {
           link.href = url; link.hidden = false;
           message.textContent = '找到啦，马上带你过去……';
           location.replace(url);
