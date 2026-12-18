@@ -105,13 +105,10 @@
       async function go() {
         setLoading();
         // GitHub API 上的内容最新；Pages 的 latest.json 可能被 CDN 缓存。
-        // 两个都取，优先用更新时间较新的那个，避免跳到已经失效的旧地址。
+        // 先问 API，失败或被限流时才退回到 Pages 上的副本。
         let best = null;
         try { best = await fetchFromApi(); } catch (e) {}
-        try {
-          const fromPages = await fetchFromPages();
-          if (!best || String(fromPages.updated || '') > String(best.updated || '')) best = fromPages;
-        } catch (e) {}
+        if (!best) { try { best = await fetchFromPages(); } catch (e) {} }
         const url = best ? best.url : null;
         if (url && /^https:\/\/(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.app\.lhr\.life)\/?$/.test(url)) {
           link.href = url; link.hidden = false;
