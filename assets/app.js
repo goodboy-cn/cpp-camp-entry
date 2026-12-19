@@ -120,6 +120,7 @@
   // 全局状态（来自本机 server）
   // =====================================================================
   let state = null;
+  let myRole = 'student';
   let currentRoute = null;
   let draftTimer = null;
   let draftPending = null;
@@ -213,7 +214,12 @@
   function route() {
     if (!state) return;
     flushDraft();
-    const r = parseHash();
+    let r = parseHash();
+    // 学生看不到教练看板：就算手动改地址，也会被送回首页。
+    if (r.name === 'coach' && myRole !== 'coach') {
+      if (location.hash !== '#/home') history.replaceState(null, '', '#/home');
+      r = { name: 'home' };
+    }
     currentRoute = r;
     const meta = r.name === 'level'
       ? { page: 'page-level', crumb: `第 ${pad2(LEVEL_INDEX.get(r.id) + 1)} 关` }
@@ -1572,6 +1578,8 @@
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.message || '读取失败');
       state = data.state;
+      myRole = data.role === 'coach' ? 'coach' : 'student';
+      document.body.dataset.role = myRole;
     } catch (e) {
       $('#boot-loading').hidden = true;
       $('#boot-error').hidden = false;
