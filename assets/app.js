@@ -121,6 +121,11 @@
   // =====================================================================
   let state = null;
   let myRole = 'student';
+  let me = { username: '', name: '', role: 'student' };
+  let coachLearners = null;
+  let coachSelected = null;
+  let coachLoading = false;
+  let coachError = '';
   let currentRoute = null;
   let draftTimer = null;
   let draftPending = null;
@@ -212,11 +217,14 @@
   }
 
   function route() {
-    if (!state) return;
+    if (!state && myRole !== 'coach') return;
     flushDraft();
     let r = parseHash();
-    // 学生看不到教练看板：就算手动改地址，也会被送回首页。
-    if (r.name === 'coach' && myRole !== 'coach') {
+    // 两个身份互不串门：学生进不了教练端，教练也不进入学员页面。
+    if (myRole === 'coach' && r.name !== 'coach') {
+      if (location.hash !== '#/coach') history.replaceState(null, '', '#/coach');
+      r = { name: 'coach' };
+    } else if (r.name === 'coach' && myRole !== 'coach') {
       if (location.hash !== '#/home') history.replaceState(null, '', '#/home');
       r = { name: 'home' };
     }
@@ -365,7 +373,7 @@
         </section>` : `
         <section class="info-card" aria-labelledby="plan-h">
           <div class="info-head"><h3 id="plan-h">接下来</h3></div>
-          <p style="margin:0;color:var(--ink-2);font-size:13px;line-height:1.8">六章 22 关已经全部通过。可以回到语法地图，把用过提示的关卡再写一遍；也可以让哥哥在教练看板看看记录。</p>
+          <p style="margin:0;color:var(--ink-2);font-size:13px;line-height:1.8">六章 22 关已经全部通过。可以回到语法地图，把用过提示的关卡再写一遍；也可以让教练在教练看板看看记录。</p>
         </section>`;
 
     root.innerHTML = `
@@ -400,7 +408,7 @@
         </div>
         ${moduleTiles}
       </section>
-      <p class="home-foot">进度、代码草稿和看板数据都保存在这台电脑上（data/state.json）。不用登录，也不会上传。</p>
+      <p class="home-foot">进度、代码草稿和看板数据都保存在这台电脑上（data/learners/）。数据只存这台电脑，不会上传。</p>
     `;
   }
 
@@ -467,7 +475,7 @@
         <span class="legend-item" style="margin-left:auto">所有关卡都可以点开</span>
       </div>
       <div id="map-modules">${modulesHtml}</div>
-      <p class="map-next-note"><b>怎么过关？</b> 读题 → 看讲解 → 在代码框里写 → 先「运行代码」看输出，再「提交评测」。全部测试点通过，这一关就记成「已完成」。卡住了可以看提示，也可以点「这里没懂」留一句话给哥哥。</p>
+      <p class="map-next-note"><b>怎么过关？</b> 读题 → 看讲解 → 在代码框里写 → 先「运行代码」看输出，再「提交评测」。全部测试点通过，这一关就记成「已完成」。卡住了可以看提示，也可以点「这里没懂」留一句话给教练。</p>
       <p class="page-footer-note">${next ? `当前推荐：${levelLabel(next.id)}「${esc(next.title)}」。` : '22 关全部通过。'}</p>
     `;
   }
@@ -503,11 +511,11 @@
         <div class="qa-meta">你留下的问题 · ${timeAgo(q.at)}</div>
         <p>${esc(q.text)}</p>
       </div>
-      ${q.reply ? `<div class="qa-bubble is-reply"><div class="qa-meta">哥哥的回复</div><p>${esc(q.reply)}</p></div>` : ''}
+      ${q.reply ? `<div class="qa-bubble is-reply"><div class="qa-meta">教练的回复</div><p>${esc(q.reply)}</p></div>` : ''}
     `).join('');
     return `
       <section class="help-card ask-card" id="ask-card">
-        <h3>这里没懂？给哥哥留一句</h3>
+        <h3>这里没懂？给教练留一句</h3>
         <p>把卡住的地方写下来。他会在教练看板看到，回复也会出现在这里。</p>
         ${list}
         <button class="btn btn-ghost btn-sm" type="button" data-action="ask-toggle">写一句</button>
@@ -1016,7 +1024,7 @@
         </div>
         <details><summary>看提示</summary><p>${esc(p.hint)}</p></details>
       </section>`).join('') +
-      `<div class="coding-note">编程题写在纸上或自己的电脑里都可以。交卷只判前 20 道基础题；这两题把代码给哥哥，按评分标准看。</div>`;
+      `<div class="coding-note">编程题写在纸上或自己的电脑里都可以。交卷只判前 20 道基础题；这两题把代码给教练，按评分标准看。</div>`;
   }
 
   function computeResult() {
@@ -1111,7 +1119,7 @@
       </div>
       <h2 class="result-section-title">错题复盘 · ${wrong.length} 道</h2>
       <div>${wrongHtml}</div>
-      <div class="result-coding-note"><b>2 道编程题不在这 100 分里。</b> 写完可以给哥哥看看。真正的语法练习在「语法地图」里的 22 关。</div>
+      <div class="result-coding-note"><b>2 道编程题不在这 100 分里。</b> 写完可以给教练看看。真正的语法练习在「语法地图」里的 22 关。</div>
       <div class="result-actions">
         <a class="btn btn-primary" href="#/map">去语法地图 →</a>
         <button class="btn btn-ghost" type="button" data-action="retest">重新测一次</button>
@@ -1157,7 +1165,7 @@
   function eventText(ev) {
     const lid = ev.level;
     const link = lid && LEVEL_BY_ID.has(lid)
-      ? `<a class="event-link" href="#/level/${lid}">${esc(levelShortName(lid))}</a>` : '';
+      ? `<b>${esc(levelShortName(lid))}</b>` : '';
     if (ev.type === 'submit') {
       if (ev.compile) return `在 ${link || '某一关'} 提交了，<b>没有通过编译</b>`;
       if (ev.ok) return `<b>通过</b>了 ${link}`;
@@ -1167,13 +1175,101 @@
     if (ev.type === 'solution') return `看了 ${link} 的参考代码`;
     if (ev.type === 'question') return `在 ${link || '学习站'} 留了一个问题`;
     if (ev.type === 'reply') return '回复了一个问题';
-    if (ev.type === 'run') return `在 ${link} 运行了代码`;
+    if (ev.type === 'run') return `在 ${link || '学习站'} 运行了代码`;
     return '';
+  }
+
+  function selectedCoachLearner() {
+    return (coachLearners || []).find(l => l.username === coachSelected) || null;
+  }
+
+  function coachLearnerSolved(learner) {
+    const levels = (learner.state && learner.state.levels) || {};
+    return LEVELS.filter(l => levels[l.id] && levels[l.id].solved).length;
+  }
+
+  async function loadCoachData() {
+    if (coachLoading) return;
+    coachLoading = true;
+    coachError = '';
+    renderCoach();
+    try {
+      const res = await api('/coach/data');
+      if (!res.ok) throw new Error(res.message || '读取学员列表失败');
+      coachLearners = res.learners || [];
+      if (!coachLearners.length) {
+        coachSelected = null;
+        state = null;
+      } else {
+        if (!coachLearners.some(l => l.username === coachSelected)) coachSelected = coachLearners[0].username;
+        const sel = selectedCoachLearner();
+        state = sel ? sel.state : null;
+      }
+    } catch (e) {
+      coachError = e.message || '读取失败';
+    } finally {
+      coachLoading = false;
+      if (currentRoute && currentRoute.name === 'coach') renderCoach();
+      if (coachError) toast('读取学员列表失败：' + coachError);
+    }
+  }
+
+  function learnerTabHtml(l) {
+    const active = l.username === coachSelected;
+    const solved = coachLearnerSolved(l);
+    return `<button type="button" class="learner-tab ${active ? 'is-active' : ''}" data-coach-learner="${esc(l.username)}" aria-pressed="${active}">
+      <span class="learner-tab-avatar" aria-hidden="true">${esc(Array.from(l.name || '学')[0] || '学')}</span>
+      <span class="learner-tab-meta"><b>${esc(l.name)}</b><small>@${esc(l.username)} · 已通关 ${solved} / ${LEVELS.length}</small></span>
+    </button>`;
+  }
+
+  function accountPanelHtml(learners) {
+    const rows = learners.map(l => `<div class="account-row">
+        <div><b>${esc(l.name)}</b><span class="small">@${esc(l.username)}</span></div>
+        <div class="account-actions">
+          <button class="btn btn-ghost btn-sm" type="button" data-action="reset-password" data-username="${esc(l.username)}">重置口令</button>
+          <button class="danger-link" type="button" data-action="delete-learner" data-username="${esc(l.username)}">删除</button>
+        </div></div>`).join('');
+    return `<details class="account-box">
+      <summary>添加 / 管理学员账号</summary>
+      <form class="account-create-form" autocomplete="off">
+        <div class="account-form-grid">
+          <label class="form-label" for="new-username">用户名</label>
+          <input id="new-username" name="username" placeholder="xiaoming" required autocapitalize="none" spellcheck="false">
+          <label class="form-label" for="new-name">姓名</label>
+          <input id="new-name" name="name" placeholder="小明" required>
+          <label class="form-label" for="new-password">初始口令</label>
+          <input id="new-password" name="password" placeholder="至少 6 位" required minlength="6">
+        </div>
+        <div class="account-form-actions"><button class="btn btn-primary btn-sm" type="submit">添加学员</button><span class="small">用户名：小写字母开头，2–20 位小写字母 / 数字 / 底线。</span></div>
+      </form>
+      <div class="account-list">${rows || '<div class="empty-note">还没有学员账号。</div>'}</div>
+    </details>`;
   }
 
   function renderCoach() {
     const root = $('#coach-root');
     if (!root) return;
+    if (!coachLearners) {
+      root.innerHTML = `<div class="page-head"><div><div class="eyebrow">COACH VIEW · 教练端</div><h1 class="page-title">学员学习看板</h1><p class="lede">正在读取学员列表……</p></div></div>
+        <div class="empty-note">${coachError ? '读取失败：' + esc(coachError) : '正在读取学员列表……'}</div>
+        ${coachError ? '<p><button type="button" class="btn btn-primary" data-action="coach-refresh">重试</button></p>' : ''}`;
+      if (!coachLoading && !coachError) setTimeout(loadCoachData, 0);
+      return;
+    }
+    const learners = coachLearners;
+    let sel = selectedCoachLearner();
+    if (!sel && learners.length) {
+      coachSelected = learners[0].username;
+      sel = selectedCoachLearner();
+    }
+    state = sel ? sel.state : null;
+    if (!sel || !state) {
+      root.innerHTML = `<div class="page-head"><div><div class="eyebrow">COACH VIEW · 教练端</div><h1 class="page-title">学员学习看板</h1><p class="lede">还没有学员账号。在下面添加第一个学员。</p></div></div>
+        <section class="coach-card coach-learners">${accountPanelHtml(learners)}</section>`;
+      return;
+    }
+
     const stats = getStats();
     const next = nextLevelObj();
     const chaptersHtml = CHAPTERS.map(ch => {
@@ -1200,7 +1296,7 @@
         <div><h3>${esc(x.l.title)}</h3>
         <p>${bits.join(' · ')} · <span class="weak-meta">第 ${c.n} 章 · 第 ${c.levels.indexOf(x.l.id) + 1} 关</span></p></div>
       </div>`;
-    }).join('')}</div>` : `<div class="empty-note">${state.events && state.events.length ? '目前没有卡点：做过的关卡都通过了。' : '还没有学习记录，先让他去做第 1 关吧。'}</div>`;
+    }).join('')}</div>` : `<div class="empty-note">${state.events && state.events.length ? '目前没有卡点：做过的关卡都通过了。' : '还没有学习记录，先去做第 1 关吧。'}</div>`;
 
     const events = (state.events || []).filter(e => ['submit', 'hint', 'solution', 'question', 'reply'].includes(e.type)).slice(-7).reverse();
     const timelineHtml = events.length ? `<ol class="timeline">${events.map((ev, i) =>
@@ -1223,12 +1319,12 @@
         <blockquote>“${esc(q.text)}”</blockquote>
         ${replyHtml}
       </div>`;
-    }).join('') : `<div class="empty-note">他还没有留下问题。每关下面都有「这里没懂」的按钮，写的话会出现在这里。</div>`;
+    }).join('') : `<div class="empty-note">这位学员还没有留下问题。每关下面都有「这里没懂」的按钮，写的话会出现在这里。</div>`;
 
     let nextTip;
     if (next) {
       const c = CHAPTER_BY_ID.get(next.chapter);
-      nextTip = `<div class="next-step"><b>接下来：</b>第 ${c.n} 章「${esc(c.name)}」第 ${c.levels.indexOf(next.id) + 1} 关 <a href="#/level/${next.id}" style="text-decoration:underline">「${esc(next.title)}」</a>。先看讲解，再自己写，运行通过后提交评测。</div>`;
+      nextTip = `<div class="next-step"><b>接下来：</b>第 ${c.n} 章「${esc(c.name)}」第 ${c.levels.indexOf(next.id) + 1} 关「${esc(next.title)}」。先看讲解，再自己写，运行通过后提交评测。</div>`;
     } else {
       nextTip = `<div class="next-step"><b>22 关全部通过。</b>可以回头把用过提示的关卡再做一遍，把语法练成手感。</div>`;
     }
@@ -1236,15 +1332,23 @@
     root.innerHTML = `
       <div class="page-head">
         <div>
-          <div class="eyebrow">COACH VIEW · 给哥哥看</div>
-          <h1 class="page-title">小宇的学习看板</h1>
-          <p class="lede">只看真实的练习记录：通关、提交、提示和卡点。所有数据都在这台电脑上。</p>
+          <div class="eyebrow">COACH VIEW · 教练端</div>
+          <h1 class="page-title">学员学习看板</h1>
+          <p class="lede">这里是教练专用。点学员名字，看他的通关、学习时间、卡点和问题；学员端看不到这个页面。</p>
         </div>
         <div class="coach-head-actions">
           <span class="data-stamp">本机数据</span>
-          <a class="btn btn-ghost btn-sm" href="#/map">看语法地图</a>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="coach-refresh" ${coachLoading ? 'disabled' : ''}>${coachLoading ? '刷新中…' : '刷新'}</button>
         </div>
       </div>
+
+      <section class="coach-card coach-learners" aria-labelledby="coach-learners-h">
+        <div class="coach-card-head"><h2 id="coach-learners-h">学员</h2><span class="small">共 ${learners.length} 人 · 点名字切换</span></div>
+        <div class="learner-tabs" role="group" aria-label="选择学员">${learners.map(learnerTabHtml).join('')}</div>
+        ${accountPanelHtml(learners)}
+      </section>
+
+      <h2 class="coach-selected-title">${esc(sel.name)}的学习记录 <small>@${esc(sel.username)}</small></h2>
 
       <div class="stat-grid">
         <div class="stat-card">
@@ -1288,20 +1392,20 @@
         </section>
         <div class="coach-side">
           <section class="coach-card" aria-labelledby="question-h">
-            <div class="coach-card-head"><h2 id="question-h">他留下的问题</h2><span class="small">${questions.filter(q => !q.reply).length} 条未回复</span></div>
+            <div class="coach-card-head"><h2 id="question-h">学员留下的问题</h2><span class="small">${questions.filter(q => !q.reply).length} 条未回复</span></div>
             ${questionsHtml}
           </section>
           <section class="coach-card" style="margin-top:16px">
             <div class="coach-card-head"><h2>下一步，怎么带</h2></div>
             ${nextTip}
-            <p class="coach-note-line" style="margin-top:9px">孩子那边看得到同一份学习数据。提示和参考代码是正常的学习行为，只记录，不算错。</p>
+            <p class="coach-note-line" style="margin-top:9px">学员看得到自己的学习记录，但看不到这个教练端。提示和参考代码是正常的学习行为，只记录，不算错。</p>
           </section>
         </div>
       </div>
 
       <div class="coach-data-foot">
-        <span class="coach-note-line">学习记录保存在这台电脑的 data/state.json。备份或换电脑时，复制这个文件就行。</span>
-        <button class="danger-link" type="button" data-action="clear">清空全部学习记录</button>
+        <span class="coach-note-line">学习记录按账号保存在这台电脑的 data/learners/ 里。备份或换电脑时，复制 data 文件夹。</span>
+        <button class="danger-link" type="button" data-action="clear">清空 ${esc(sel.name)} 的学习记录</button>
       </div>
     `;
   }
@@ -1310,6 +1414,19 @@
   // 静态事件绑定
   // =====================================================================
   function bindStaticEvents() {
+    // 退出登录：切换账号用
+    const logoutBtn = $('#logout-btn');
+    if (logoutBtn) logoutBtn.addEventListener('click', async () => {
+      logoutBtn.disabled = true;
+      flushDraft();
+      try {
+        await fetch('/api/logout', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+        });
+      } catch (e) {}
+      location.href = '/login.html';
+    });
+
     // 跳过导航
     const skip = $('.skip-link');
     if (skip) skip.addEventListener('click', (e) => {
@@ -1397,7 +1514,7 @@
           state = res.state;
           const old = $('#ask-card');
           if (old) old.outerHTML = questionBlockHtml(LEVEL_BY_ID.get(r.id));
-          toast('已经记下了。哥哥会在教练看板看到。');
+          toast('已经记下了。教练会在教练看板看到。');
         } else toast(res.message || '发送失败');
       } catch (err) { toast('发送失败：' + err.message); }
     });
@@ -1522,29 +1639,111 @@
       updateReviewPassCount();
     });
 
-    // 教练看板：回复、清空
+    // 教练看板：学员切换、回复、清空、账号管理
     $('#coach-root').addEventListener('submit', async (e) => {
-      const form = e.target.closest('.reply-form');
+      const replyForm = e.target.closest('.reply-form');
+      if (replyForm) {
+        e.preventDefault();
+        const sel = selectedCoachLearner();
+        if (!sel) return;
+        const ta = replyForm.querySelector('textarea');
+        const text = ta ? ta.value.trim() : '';
+        if (!text) { toast('回复不能是空的。'); if (ta) ta.focus(); return; }
+        try {
+          const res = await api('/coach/reply', { username: sel.username, id: replyForm.dataset.qid, text });
+          if (res.ok) {
+            sel.state = res.state;
+            state = res.state;
+            renderCoach();
+            toast('回复已保存。这位学员下次打开那一关就能看到。');
+          } else toast(res.message || '回复失败');
+        } catch (err) { toast('回复失败：' + err.message); }
+        return;
+      }
+      const form = e.target.closest('.account-create-form');
       if (!form) return;
       e.preventDefault();
-      const ta = form.querySelector('textarea');
-      const text = ta ? ta.value.trim() : '';
-      if (!text) { toast('回复不能是空的。'); if (ta) ta.focus(); return; }
+      const fd = new FormData(form);
+      const payload = {
+        action: 'create',
+        username: String(fd.get('username') || '').trim().toLowerCase(),
+        name: String(fd.get('name') || '').trim(),
+        password: String(fd.get('password') || ''),
+      };
+      if (!payload.username || !payload.name || !payload.password) { toast('三个空都要填。'); return; }
       try {
-        const res = await api('/reply', { id: form.dataset.qid, text });
-        if (res.ok) { state = res.state; renderCoach(); toast('回复已保存。他下次打开那一关就能看到。'); }
-        else toast(res.message || '回复失败');
-      } catch (err) { toast('回复失败：' + err.message); }
+        const res = await api('/coach/account', payload);
+        if (res.ok) {
+          toast(`已添加学员 ${payload.name}。把用户名和口令告诉他。`);
+          coachSelected = payload.username;
+          coachLearners = null;
+          await loadCoachData();
+        } else toast(res.message || '添加失败');
+      } catch (err) { toast('添加失败：' + err.message); }
     });
     $('#coach-root').addEventListener('click', async (e) => {
-      const btn = e.target.closest('[data-action="clear"]');
+      const tab = e.target.closest('[data-coach-learner]');
+      if (tab) {
+        const username = tab.dataset.coachLearner;
+        if (username && username !== coachSelected) {
+          coachSelected = username;
+          const sel = selectedCoachLearner();
+          state = sel ? sel.state : null;
+          renderCoach();
+          window.scrollTo(0, 0);
+        }
+        return;
+      }
+      const btn = e.target.closest('[data-action]');
       if (!btn) return;
-      if (!confirm('确定清空全部学习记录吗？所有通关进度、代码草稿、提问和回复都会删掉，不能恢复。')) return;
-      if (!confirm('再确认一次：真的要全部清空吗？')) return;
-      try {
-        const res = await api('/clear', { confirm: true });
-        if (res.ok) { state = res.state; renderCoach(); toast('学习记录已清空。'); }
-      } catch (err) { toast('清空失败：' + err.message); }
+      const action = btn.dataset.action;
+      if (action === 'coach-refresh') {
+        coachLearners = null;
+        await loadCoachData();
+        return;
+      }
+      const sel = selectedCoachLearner();
+      if (action === 'clear') {
+        if (!sel) return;
+        if (!confirm(`确定清空 ${sel.name} 的全部学习记录吗？他的通关进度、代码草稿、提问和回复都会删掉，不能恢复。`)) return;
+        if (!confirm(`再确认一次：真的要清空 ${sel.name} 的学习记录吗？`)) return;
+        try {
+          const res = await api('/coach/clear', { username: sel.username, confirm: true });
+          if (res.ok) { sel.state = res.state; state = res.state; renderCoach(); toast('学习记录已清空。'); }
+          else toast(res.message || '清空失败');
+        } catch (err) { toast('清空失败：' + err.message); }
+        return;
+      }
+      if (action === 'reset-password') {
+        const username = btn.dataset.username;
+        const learner = (coachLearners || []).find(l => l.username === username);
+        if (!learner) return;
+        const pwd = prompt(`给 ${learner.name}（@${username}）设置一个新口令（至少 6 位）：`);
+        if (pwd === null) return;
+        if (pwd.length < 6) { toast('口令至少要 6 位。'); return; }
+        try {
+          const res = await api('/coach/account', { action: 'reset_password', username, password: pwd });
+          if (res.ok) toast(`已重置 ${learner.name} 的口令。他需要用新口令重新登录。`);
+          else toast(res.message || '重置失败');
+        } catch (err) { toast('重置失败：' + err.message); }
+        return;
+      }
+      if (action === 'delete-learner') {
+        const username = btn.dataset.username;
+        const learner = (coachLearners || []).find(l => l.username === username);
+        if (!learner) return;
+        if (!confirm(`确定删除学员账号 ${learner.name}（@${username}）吗？这个账号的全部学习记录也会一起删掉。`)) return;
+        if (!confirm(`再确认一次：真的要删除 ${learner.name} 的账号和学习记录吗？不能恢复。`)) return;
+        try {
+          const res = await api('/coach/account', { action: 'delete', username, confirm: true });
+          if (res.ok) {
+            toast('已删除学员账号。');
+            if (coachSelected === username) coachSelected = null;
+            coachLearners = null;
+            await loadCoachData();
+          } else toast(res.message || '删除失败');
+        } catch (err) { toast('删除失败：' + err.message); }
+      }
     });
   }
 
@@ -1567,6 +1766,20 @@
   // =====================================================================
   // 启动
   // =====================================================================
+  function applyUserUI() {
+    const name = (me && me.name) || (myRole === 'coach' ? '教练' : '学员');
+    const avatar = $('.student-card .avatar');
+    const strong = $('.student-meta strong');
+    const sub = $('.student-meta span');
+    if (avatar) avatar.textContent = Array.from(name)[0] || '学';
+    if (strong) strong.textContent = name;
+    if (sub) sub.textContent = myRole === 'coach' ? '教练 · 看所有学员' : '基础语法 · 一题一关';
+    const brand = $('.brand');
+    if (brand) brand.setAttribute('href', myRole === 'coach' ? '#/coach' : '#/home');
+    const proto = $('.proto-line');
+    if (proto && proto.lastChild) proto.lastChild.textContent = myRole === 'coach' ? '教练端 · 仅教练可见' : '本地学习版 · 进度自动保存';
+  }
+
   async function boot() {
     bindStaticEvents();
     try {
@@ -1577,9 +1790,12 @@
       }
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.message || '读取失败');
-      state = data.state;
+      me = data.user || { username: '', name: '', role: 'student' };
       myRole = data.role === 'coach' ? 'coach' : 'student';
+      me.role = myRole;
       document.body.dataset.role = myRole;
+      applyUserUI();
+      state = myRole === 'student' ? data.state : null;
     } catch (e) {
       $('#boot-loading').hidden = true;
       $('#boot-error').hidden = false;
@@ -1587,16 +1803,23 @@
     }
     $('#boot-loading').hidden = true;
     $('#boot-error').hidden = true;
-    if (!state.drafts) state.drafts = {};
-    if (!state.levels) state.levels = {};
-    if (!state.events) state.events = [];
-    if (!state.days) state.days = {};
-    if (!state.questions) state.questions = [];
-    initReviewList();
+    if (myRole === 'student') {
+      if (!state) state = {};
+      if (!state.drafts) state.drafts = {};
+      if (!state.levels) state.levels = {};
+      if (!state.events) state.events = [];
+      if (!state.days) state.days = {};
+      if (!state.questions) state.questions = [];
+      initReviewList();
+    }
     window.addEventListener('hashchange', route);
-    if (!location.hash) history.replaceState(null, '', '#/home');
+    if (myRole === 'coach') {
+      if (location.hash !== '#/coach') history.replaceState(null, '', '#/coach');
+    } else if (!location.hash) {
+      history.replaceState(null, '', '#/home');
+    }
     route();
-    startPulse();
+    if (myRole === 'student') startPulse();
   }
 
   boot();
