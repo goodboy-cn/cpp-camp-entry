@@ -1208,3 +1208,6 @@ main { flex: 1 0 auto; }
 @media (max-width: 380px) {
   .home-modules { grid-template-columns: 1fr 1fr; }
 }
+
+/* 教练看板只给教练身份：在身份确认之前和学生登录时都先藏起来。 */
+body:not([data-role="coach"]) a[href="#/coach"] { display: none !important; }
