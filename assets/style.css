@@ -1211,3 +1211,60 @@ main { flex: 1 0 auto; }
 
 /* 教练看板只给教练身份：在身份确认之前和学生登录时都先藏起来。 */
 body:not([data-role="coach"]) a[href="#/coach"] { display: none !important; }
+
+/* 教练端是独立界面：隐藏学员导航和“回学生端”的入口 */
+body[data-role="coach"] .nav-title,
+body[data-role="coach"] .nav-item:not([data-nav="coach"]),
+body[data-role="coach"] .mode-switch { display: none !important; }
+
+.logout-btn {
+  display: block; width: 100%; margin-top: 10px; padding: 7px 10px;
+  border: 1px solid rgba(241, 234, 217, .22); border-radius: 9px;
+  background: transparent; color: var(--sidebar-muted); font: inherit; font-size: 11.5px;
+  text-align: left; cursor: pointer;
+}
+.logout-btn:hover { color: var(--sidebar-text); background: rgba(255, 255, 255, .06); }
+.logout-btn:disabled { opacity: .5; cursor: wait; }
+
+.coach-learners { margin-bottom: 18px; }
+.learner-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 13px; }
+.learner-tab {
+  display: inline-flex; align-items: center; gap: 10px; padding: 9px 14px 9px 10px;
+  border: 1.5px solid var(--line); border-radius: 13px; background: var(--card-2);
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.learner-tab:hover { border-color: var(--line-strong); }
+.learner-tab.is-active { border-color: var(--ink); background: var(--yellow-soft); box-shadow: 3px 3px 0 var(--ink); }
+.learner-tab-avatar {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px;
+  border-radius: 50%; background: var(--ink); color: var(--card);
+  font-size: 14px; font-weight: 800;
+}
+.learner-tab.is-active .learner-tab-avatar { background: var(--orange); color: var(--ink); }
+.learner-tab-meta { display: flex; flex-direction: column; gap: 2px; }
+.learner-tab-meta b { font-size: 14px; line-height: 1.3; }
+.learner-tab-meta small { color: var(--muted); font-size: 10px; line-height: 1.35; white-space: nowrap; }
+.coach-selected-title { margin: 22px 0 10px; font-family: var(--display); font-size: 24px; line-height: 1.3; letter-spacing: -.01em; }
+.coach-selected-title small { margin-left: 7px; color: var(--muted); font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: 0; }
+
+.account-box { margin-top: 15px; padding-top: 11px; border-top: 1px dashed var(--line-strong); }
+.account-box > summary { cursor: pointer; color: var(--ink-2); font-size: 12px; font-weight: 700; }
+.account-create-form { margin-top: 12px; padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 253, 248, .7); }
+.account-form-grid { display: grid; grid-template-columns: 72px minmax(0, 260px); gap: 8px 10px; align-items: center; }
+.account-form-grid .form-label { margin: 0; }
+.account-form-grid input {
+  width: 100%; padding: 8px 10px; border: 1.5px solid var(--line-strong); border-radius: 8px;
+  background: var(--card-2); color: var(--ink); font: inherit; font-size: 12.5px; outline: 0;
+}
+.account-form-grid input:focus { border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.account-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.account-list { margin-top: 12px; display: flex; flex-direction: column; gap: 2px; }
+.account-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+.account-row .small { margin-left: 7px; }
+.account-actions { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 620px) {
+  .learner-tab-meta small { white-space: normal; }
+  .account-form-grid { grid-template-columns: 1fr; gap: 4px; }
+  .account-form-grid .form-label { margin-top: 6px; }
+  .coach-selected-title { font-size: 21px; }
+}
